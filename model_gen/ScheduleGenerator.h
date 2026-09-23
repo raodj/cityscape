@@ -354,7 +354,7 @@ private:
          * between buildings is a lot more time consuming
          * (i.e. milliseconds vs microseconds)
          */
-        int avgSpeed = 35;   // miles per hour
+        int avgSpeed = 20;   // miles per hour
 
         /**
            The zero-based index of the "travel time to work" (jwmnp)
