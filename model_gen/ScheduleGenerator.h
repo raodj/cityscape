@@ -391,6 +391,13 @@ private:
         int lmNumSamples = 5000;
 
         /**
+           Flag that sets schedule genererators orirgin-destination assignment
+           behavior. If true, the program assigns work buildings uniformly at
+           random for baseline comparisons. Normal behavior if false.
+         */
+        bool randomOD = false;
+
+        /**
            Minimum search radius (in miles) used by PathFinder when
            sampling home->work paths to fit the linear time-distance
            model.  Mirrors the same flag on PathFinderTester /

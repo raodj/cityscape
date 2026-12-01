@@ -56,7 +56,8 @@ LinearWorkBuildingAssigner::LinearWorkBuildingAssigner(
         const int avgSpeed,
         int lmNumSamples,
         const double searchDist,
-        const double searchScale)
+        const double searchScale,
+        const bool randomOD)
     : model(model),
       jwtrnsIdx(jwtrnsIdx),
       jwmnpIdx(jwmnpIdx),
@@ -65,6 +66,7 @@ LinearWorkBuildingAssigner::LinearWorkBuildingAssigner(
       lmNumSamples(lmNumSamples),
       searchDist(searchDist),
       searchScale(searchScale),
+      randomOD(randomOD),
       nextBldIndex(0),
       modelSlope(0.0),
       modelIntercept(0.0),
@@ -313,6 +315,45 @@ void LinearWorkBuildingAssigner::processBuilding(
             Stopwatch timer;
             timer.start();
 
+            // Random OD baseline: pick any non-home building uniformly
+            // at random, ignoring travel time and building capacity.
+            // Only reads shared data, so no locking is needed.
+            if (randomOD) {
+                if (nonHomeIdList.empty()) {
+                    continue;
+                }
+                static thread_local std::mt19937
+                    odRng(std::random_device {}());
+                std::uniform_int_distribution<size_t> pick(
+                    0, nonHomeIdList.size() - 1);
+
+                const long wid = nonHomeIdList[pick(odRng)];
+                const Building& chosen = nonHomeBuildings.at(wid);
+                person.setWorkBuilding(bldId, wid);
+
+                const double chosenDist = getDistance(bld.wayLat, bld.wayLon,
+                                            chosen.wayLat, chosen.wayLon);
+                const int estTime = std::round(chosenDist * 60.0 / avgSpeed);
+
+#pragma omp critical (cout)
+                stats << "    Assign Building " << chosen.id
+                      << "(in ring: " << chosen.attributes << ") to person "
+                      << person.getPerID()
+                      << " in building " << bld.id
+                      << "(in ring: " << bld.attributes << ") after checking "
+                      << 1 << " out of "
+                      << nonHomeIdList.size() << " buildings. "
+                      << "Person needs time: " << travelTime
+                      << ", estimated commute time: " << estTime
+                      << ", predicted distance: " << 0.0
+                      << ", actual straight-line distance: " << chosenDist
+                      << ".  Compute time: "
+                      << timer.elapsedTime()
+                      << " milliseconds (random OD)"
+                      << std::endl;
+                continue;
+            }
+
             // Linear prediction
             const double predictedDist = std::max(0.1,
                 modelIntercept + modelSlope * travelTime);
@@ -422,10 +463,24 @@ void LinearWorkBuildingAssigner::assignWorkBuilding(int, char**) {
     auto [homeBuildings, nonHomeBuildings, homeIds] =
         getHomeAndNonHomeBuildings(model.buildingMap);
 
-    generateLinearModel(lmNumSamples,
-                        homeBuildings,
-                        nonHomeBuildings,
-                        homeIds);
+    if (randomOD) {
+        // Random OD baseline: the linear model is not needed, so skip
+        // the (serial, PathFinder-heavy) sampling step. Instead, collect
+        // the IDs of all non-home buildings for uniform random draws.
+        nonHomeIdList.reserve(nonHomeBuildings.size());
+        for (const auto& entry : nonHomeBuildings) {
+            nonHomeIdList.push_back(entry.first);
+        }
+        std::cout << "Random OD mode: assigning work buildings uniformly "
+                  << "at random from " << nonHomeIdList.size()
+                  << " non-home buildings (travel time and capacity "
+                  << "ignored).\n";
+    } else {
+        generateLinearModel(lmNumSamples,
+                            homeBuildings,
+                            nonHomeBuildings,
+                            homeIds);
+    }
 
 #pragma omp parallel
     {

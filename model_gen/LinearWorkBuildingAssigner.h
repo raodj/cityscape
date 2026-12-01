@@ -79,7 +79,8 @@ public:
                              const int jwmnpIdx, const int offSqFtPer,
                              const int avgSpeed, int lmNumSamples,
                              const double searchDist = 2.0,
-                             const double searchScale = 0.5);
+                             const double searchScale = 0.5,
+                             const bool randomOD = false);
 
   /** Dummy destructor (per coding conventions). */
   ~LinearWorkBuildingAssigner() {}
@@ -154,6 +155,16 @@ private:
   /** Per-mile extra search budget passed to PathFinder.findBestPath
       during linear-model sample collection. */
   const double searchScale;
+
+  /** If true, each eligible person is assigned a work building chosen
+      uniformly at random from all non-home buildings, ignoring travel
+      time and building capacity (baseline for comparisons). */
+  const bool randomOD;
+
+  /** IDs of all non-home buildings, used for uniform random draws when
+      randomOD is true. Filled once before the parallel loop and only
+      read afterwards, so it is safe to share across threads. */
+  std::vector<long> nonHomeIdList;
 
   /** Global building index counter */
   long nextBldIndex = 0L;

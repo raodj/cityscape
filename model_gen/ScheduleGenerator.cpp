@@ -161,7 +161,8 @@ ScheduleGenerator::generateSchedule(OSMData& model, XFigHelper& fig,
                                          cmdLineArgs.avgSpeed,
                                          cmdLineArgs.lmNumSamples,
                                          cmdLineArgs.searchDist,
-                                         cmdLineArgs.searchScale);
+                                         cmdLineArgs.searchScale,
+                                         cmdLineArgs.randomOD);
                                          
     // Below is a debugging artifact for radius-based assignment
     //std::cout << wbs.getJwtrnsIdx() << std::endl;
@@ -298,6 +299,8 @@ ScheduleGenerator::processArgs(int argc, char *argv[]) {
          &cmdLineArgs.outTrvlEstFile, ArgParser::STRING},
         {"--use-trvl-est", "Input file to read travel estimate matrix",
          &cmdLineArgs.useTrvlEstFile, ArgParser::STRING},
+        {"--random-od", "Assign work buildings at random",
+         &cmdLineArgs.randomOD, ArgParser::BOOLEAN},
         {"", "", NULL, ArgParser::INVALID}
     };
     // Process the command-line arguments.
