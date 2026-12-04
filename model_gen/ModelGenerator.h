@@ -604,9 +604,11 @@ protected:
 
         \return The number of homes generated and attempts made.
     */
-    std::tuple<int, int> generateHomes(Way& way, const double spacing = 0.01,
-                      const double sqFoot = 800,
-                      const double depth = 0.01);
+    std::tuple<int, int> generateHomes(Way& way,
+                                       const bool addToModel = true,
+                                       const double spacing = 0.01,
+                                       const double sqFoot = 800,
+                                       const double depth = 0.01);
 
     /** Generate a home on either side of the given latitude and
         longitude.
@@ -618,13 +620,22 @@ protected:
 
         \param[in] homeLat The latitude of the intersection on the way
         where the home is to be placed.
+        
+        \param[in] homeLon The intersection
 
-        \param[in] homeLon The intersection 
+        \param[in] addToModel if this flag is true, then the 2 new
+        homes are added to the model. Otherwise they are not really
+        added.
+
+        \return This method returns true, if the generated buildings
+        do not intersect with any other existing shapes in the model.
      */
-    void generateHomes(const Node& currNode, const Node& nextNode,
+    bool generateHomes(const Node& currNode, const Node& nextNode,
                        const double homeLat, const double homeLon,
                        const double spacing, const double depth,
-                       const double sqFoot,  const int wayID);
+                       const double sqFoot,  const int wayID,
+                       const int popRing,
+                       const bool addToModel = true);
 
     /** Draw a generated building.
 
@@ -681,6 +692,8 @@ protected:
        \return This method returns the way IDs from the wayMap.
     */
     std::set<long> getWayIDs() const;
+
+    bool hasCollisions(const Ring& popRing, const Building& synHome) const;
 
 private:
     /** The shape file containing rings loaded from community

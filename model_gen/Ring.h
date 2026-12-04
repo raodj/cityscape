@@ -254,6 +254,12 @@ public:
     */
     inline int getVertexCount() const { return vertexCount; }
 
+    /** Obtain the status information set for this ring.
+
+        \return The status information for this ring.
+    */
+    inline std::string getStatus() const { return status; }
+    
     /** Obtain a std::pair object containing vertex coordinates.
 
         This method provides a convenient interface to obtain the
@@ -352,6 +358,24 @@ public:
     */
     bool contains(const Ring& ring) const;
 
+    /** Determine if a given Ring is completely contained by this
+        Ring.
+
+        This method may be used to test if another Ring is completely
+        contained by this ring.  This method essentially checks if all
+        the points of the supplied ring (parameter) are contained
+        within this ring.  If so, this method returns \c true. Even if
+        one of the points is not contained within this ring then this
+        method returns \c false.
+
+        \param[in] ring The ring to be tested for containment.
+
+        \return This method returns \c true if the ring (parameter)
+        completely lies within this ring.  If the ring (parameter) is
+        the same as \c this, then this method returns \c true.
+    */
+    bool fullyContains(const Ring& ring) const;
+    
     /** Determine if a given Ring intersects with this Ring.
 
         This method may be used to test if another Ring intersects
@@ -607,6 +631,17 @@ public:
      * metadata/information associated with this ring.
      */
     const std::vector<Ring::Info>& getInfoList() const { return infoList; }
+
+    /** Add an information entry to the info list for this ring.
+     *
+     * \param[in] type The data type of the value -- // 0: string, 1:
+     * int, 2: double, 3: bool, 4: err.
+     *
+     * \param[in] name The name associated with the field.
+     *
+     * \param[in] value The value stored as a string for conveience.
+     */
+    void addInfo(const int type, const std::string& name, const std::string& value);
     
     /** Get the label that was set earlier for this ring.
      *

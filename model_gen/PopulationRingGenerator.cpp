@@ -117,10 +117,18 @@ PopulationRingGenerator::createRings(ShapeFile& shapes,
                     {0, "popRingID",  std::to_string(ringID)},
                     {0, "index",      std::to_string(popRings.size())},
                 };
-                popRings.push_back(Ring(Point(currLon, currLat),
-                                        Point(currLon + xPixelRes,
-                                              currLat + yPixelRes), pop,
-                                        ringID++, -1, infoList));
+                // Create a temporary rectangular ring.
+                const Ring popRing(Point(currLon, currLat),
+                                       Point(currLon + xPixelRes, currLat + yPixelRes),
+                                       pop, ringID++, -1, infoList);
+                // Either retain this ring or intersect it with shapes
+                // to obtain the final ring.
+                // const Ring popRing = intersectWithShape(shapes, tempPopRing);
+                // Add the newly created ring that has been
+                // interesected with city shape to have tight
+                // boundaries
+                popRings.push_back(popRing);
+
                 // Track minimum and maximum population values.
                 minPop = std::min(minPop, pop);
                 maxPop = std::max(maxPop, pop);
@@ -228,4 +236,29 @@ PopulationRingGenerator::openFile(const std::string& popGisFile) {
 #endif
 }
 
+
+Ring
+PopulationRingGenerator::intersectWithShape(const ShapeFile& shapes,
+                                            const Ring& srcRing) const {
+    // First check to see if the srcRing is fully contained by shapes.
+    const std::vector<Ring>& cityBounds = shapes.getRings();
+    Ring interRing = srcRing;
+    for (const Ring& cityRing : cityBounds) {
+        if (cityRing.intersects(interRing)) {
+            interRing = cityRing.intersection(interRing, interRing.getKind(),
+                                              interRing.getRingID(),
+                                              interRing.getShapeID(),
+                                              interRing.getPopulation(),
+                                              interRing.getInfoList(),
+                                              interRing.getStatus(),
+                                              interRing.isSubtraction());
+        }
+    }
+    // Finally adjust the population based on area different between
+    // the source ring and the resulting intersection ring.
+    const double areaRatio = interRing.getArea() / srcRing.getArea();
+    interRing.setPopulation(srcRing.getPopulation() * areaRatio);
+    interRing.setLabel(srcRing.getLabel());
+    return interRing;
+}
 #endif

@@ -223,16 +223,24 @@ ShapeFile::getRingInfo(DBFHandle dbfFile, int shapeID,
 double
 ShapeFile::logScalePop(const double pop, const double minPop,
                        const double maxPop) const {
+    if (pop == 0) {
+        return 1;   // Handle edge case.
+    }
     double popRatio    = (pop - minPop) / (maxPop - minPop);
     const double range = log10(maxPop / minPop);
     if (range > 1) {
         popRatio = (range + log10(popRatio)) * 100.0 / range;
         popRatio = std::max(0.0, std::min(100.0, popRatio));
-        
     } else {
         popRatio *= 100.0;
     }
     return popRatio;
+}
+
+double
+ShapeFile::scalePop(const double pop, const double minPop,
+                    const double maxPop) const {
+    return pop * 100.0 / (maxPop - minPop);
 }
 
 void
@@ -241,7 +249,9 @@ ShapeFile::genXFig(XFigHelper& fig, int& xClip, int& yClip,
                    const std::vector<std::string>& colNames,
                    const bool drawScaleBar,
                    const std::string& outFileName, const int startLayer,
-                   const int lineColor) const {
+                   const int lineColor, const bool logScale,
+		   const double scaleMin, const double scaleMax,
+                   const double scaleTicks) const {
     if ((xClip == -1) || (yClip == -1)) {
         // Here we compute the bounds. Otherwise we just use the
         // specified x and y clip
@@ -261,17 +271,20 @@ ShapeFile::genXFig(XFigHelper& fig, int& xClip, int& yClip,
     }
     std::cout << "ShapeFile::genXFig: minPop = " << minPop
               << ", maxPop = " << maxPop << std::endl;
-    if (minPop == 0) {
-        minPop = 1;
-        std::cout << "ShapeFile::genXFig(" << outFileName << "): minPop "
-                  << "adjusted to 1 for log-scale coloring.\n";
-    }
+
+    if ((minPop == 0) && logScale) {
+         minPop = 1;
+         std::cout << "ShapeFile::genXFig(" << outFileName << "): minPop "
+                   << "adjusted to 1 for log-scale coloring.\n";
+    } 
+    
     // Dump the XFig for each ring in the shapefile
     for (const Ring& ring : rings) {
         int fillColor = -1;
         if (ring.getKind() == Ring::POPULATION_RING) {
             // Convert popRatio to color code from 32
-            fillColor = 32 + logScalePop(ring.population, minPop, maxPop);
+            fillColor = 32 + (!logScale ? scalePop(ring.population, minPop, maxPop) + 1 :
+			      logScalePop(ring.population, minPop, maxPop));
             // std::cout << "ShapeFile::genXFig(" << outFileName << "): color = "
             //          << fillColor << ", pop = "
             //          << ring.population << std::endl;
@@ -288,6 +301,48 @@ ShapeFile::genXFig(XFigHelper& fig, int& xClip, int& yClip,
     if (!drawScaleBar) {
         return;  // We are not drawing the scale bar.
     }
+    if (logScale) {
+        drawLogScale(fig, minPop, maxPop, mapSize);
+    } else {
+        if ((scaleMin != -1) && (scaleMax != -1)) {
+            drawLinearScale(fig, scaleMin, scaleMax, scaleTicks, mapSize);
+        } else {
+            drawLinearScale(fig, minPop, maxPop, scaleTicks, mapSize);
+        }
+    }
+}
+
+void
+ShapeFile::drawLinearScale(XFigHelper& fig, const double min,
+                           const double max, const int ticks,
+                           const int mapSize,  const int scale) const {
+    std::vector<double> tics = {0, min};
+    const double stepVal = (max - min) / ticks;
+    double prevTickVal = min;
+    for (int i = 1; i < ticks; i++) {
+        const double tickVal = (min + stepVal * i);
+        const double tickPer = tickVal * 100.0 / (max - min);
+        if (tickVal > prevTickVal) {
+            tics.push_back(tickVal);
+            tics.push_back(tickPer);
+            prevTickVal = tickVal;
+        }
+    }
+    tics.push_back(100);
+    tics.push_back(max);
+    // The scale bar is drawn proportional to the size of the map
+    // so that it is readable/visible.  For this we have to play a
+    // bit with scale to make this visually appealing.
+    fig.drawScaleBar(XFIG_SCALE, mapSize / XFIG_SCALE / 3.3,
+                     100 * mapSize / scale * XFIG_SCALE,  // width
+                     5 * mapSize / scale * XFIG_SCALE, tics,
+                     3 * mapSize / scale, 60, 33);
+}
+
+void
+ShapeFile::drawLogScale(XFigHelper& fig, const double minPop,
+                        const double maxPop, const int mapSize,
+                        const int scale) const {
     // Generate a scale for the population if the minPop and maxPop are valid
     if (minPop < maxPop) {
         std::vector<double> tics = {0, minPop};

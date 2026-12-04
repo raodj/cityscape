@@ -1,4 +1,3 @@
-
 #---------------------------------------------------------------------------
 #
 # Copyright (c) PC2Lab Development Team
@@ -29,7 +28,7 @@
 #
 #---------------------------------------------------------------------------
 
-bin_PROGRAMS = modelgen pathfinder drawshapes riskanalyzer accidents_collator draw_buildings schedule_generator
+bin_PROGRAMS = modelgen pathfinder drawshapes riskanalyzer accidents_collator draw_buildings schedule_generator model_validator
 
 AM_CXXFLAGS = -g -Wall -std=c++17 -DDEVELOPER_ASSERTIONS -fopenmp
 
@@ -334,6 +333,46 @@ schedule_generator_LDADD =
 if GDAL
 schedule_generator_LDFLAGS = -L$(GDAL)/lib
 schedule_generator_LDADD += -lgdal
+endif
+
+model_validator_SOURCES = \
+	shapefil.h \
+	shpopen.c \
+	shptree.c \
+	dbfopen.c \
+	ArgParser.cpp \
+	ArgParser.h \
+	Utilities.cpp \
+	Utilities.h \
+	XFigHelper.cpp \
+	XFigHelper.h \
+	Ring.h \
+	Ring.cpp \
+	PopRing.h \
+	PopRing.cpp \
+	ShapeFile.h \
+	ShapeFile.cpp \
+	Building.h \
+	Building.cpp \
+	PUMSHousehold.h \
+	PUMSHousehold.cpp \
+	PUMSPerson.h \
+	PUMSPerson.cpp \
+	Node.h \
+	Node.cpp \
+	Way.h \
+	Way.cpp \
+	OSMData.h \
+	OSMData.cpp \
+	ModelValidator.h\
+	ModelValidator.cpp \
+	ScheduleEntry.h \
+	ScheduleEntry.cpp
+
+model_validator_LDADD=
+if GDAL
+model_validator_LDFLAGS = -L$(GDAL)/lib
+model_validator_LDADD += -lgdal
 endif
 
 # End of Makefile.am

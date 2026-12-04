@@ -109,6 +109,7 @@ Ring::Ring(const Point& topLeft, const Point& botRight,
     // Setup other properties
     population   = pop;
     subtractFlag = false;
+    label        = std::to_string(ringID);
 }
 
 Ring::~Ring() {
@@ -311,6 +312,8 @@ Ring::getInfo() const {
     for (const Ring::Info& info : infoList) {
         retVal += info.name + "='" + info.value + "' ";
     }
+    retVal += "label='" + label + "' population='" + 
+	    std::to_string(population) + "'";
     return retVal;
 }
 
@@ -333,6 +336,11 @@ Ring::getInfo(const std::vector<std::string>& colName) const {
     // Remove trailing blank space.
     retVal.pop_back();
     return retVal;
+}
+
+void
+Ring::addInfo(const int type, const std::string& name, const std::string& value) {
+    infoList.push_back({type, name, value});
 }
 
 #ifndef NO_XFIG
@@ -407,8 +415,8 @@ Ring::printXFig(XFigHelper& xfig, const int figSize, const int xClip,
     // Draw the centroid of each closed polygon ring if requested and
     // it is not a subtraction region
     if (drawCentroid && !isSubtraction() &&
-        (getKind() != Ring::ARC_RING) && (getKind() != Ring::ENTRY_RING) &&
-        (getKind() != Ring::POPULATION_RING)) {
+        (getKind() != Ring::ARC_RING) && (getKind() != Ring::ENTRY_RING)) { // &&
+        // (getKind() != Ring::POPULATION_RING)) {
         Point center = getCentroid();
         int xfigX, xfigY;
         getXYValues(center.second, center.first, xfigX, xfigY,
@@ -420,7 +428,7 @@ Ring::printXFig(XFigHelper& xfig, const int figSize, const int xClip,
         // Also, print a label at the Centroid if specified.
         if ((ringID != -1) && !label.empty()) {
             xfigY += (XFIG_SCALE * 6);
-            xfig.drawText(label, xfigX, xfigY, CENTER_JUSTIFIED, 4, 10, 0, 28);
+            xfig.drawText(label, xfigX, xfigY, CENTER_JUSTIFIED, 4, 70, 0, 28);
         }
     }
 }

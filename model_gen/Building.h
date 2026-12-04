@@ -228,6 +228,12 @@ public:
     bool isSynthHome() const {
         return kind == SynthHome;
     }
+
+    /** Returns the shape for this home.
+
+        \return The shape associated with this building.
+     */
+    Ring getShape() const { return shape; }
     
     /** The unique id set for this node.  This is the same id value
         that was in the OSM XML file */
@@ -309,6 +315,13 @@ public:
         household consists of a set of semicolon separated people.
     */
     std::vector<PUMSHousehold> households;
+
+    /**
+       The original shape of the building. This is set for buildings
+       existing in the OSM. For synthetic homes this ring will be
+       the rectangular shape for the synthetic home.
+     */
+    Ring shape;
 };
 
 #endif

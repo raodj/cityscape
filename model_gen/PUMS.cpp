@@ -440,8 +440,8 @@ PUMS::getSortedHouList(const int pumaID, const HouseholdMap& households) const {
     return houIdSzList;
 }
 
-#pragma GCC push_options
-#pragma GCC optimize ("-O0")
+// #pragma GCC push_options
+// #pragma GCC optimize ("-O0")
 
 // NOTE: This method is called from multiple threads.
 void
@@ -662,6 +662,6 @@ PUMS::assignSingleFamilies(std::vector<Building>& buildings,
     return hldsAssigned;
 }
 
-#pragma GCC pop_options
+// #pragma GCC pop_options
 
 #endif

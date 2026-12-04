@@ -65,6 +65,9 @@
 #define SOLID_FILL 20
 #define NO_FILL    -1
 
+/** A convenience structure to manage colors */
+struct Color { int red; int green; int blue; };
+
 class XFigHelper {
 public:
     /** The constructor.
@@ -199,8 +202,17 @@ public:
                       const int width, const int height, 
                       std::vector<double> tics,
                       const int fontSize = 12,
-                      const int layer = 60);
+                      const int layer = 60, const int startColor = 32);
 
+    /** Helper method generate color table.
+
+        This method is invoked from the dumpHeader() method to
+        actually generate the table of user-defined colors at the end
+        of the header.
+    */
+    void generateColorTable(const Color& lowColor, const Color& midColor,
+                            const Color& hiColor, int colorCode = 33);
+    
 protected:
     /** Method to dump initial XFig header to the file.
         

@@ -67,6 +67,8 @@ Building::create(const Ring& ring, int id, int levels, int population,
     bld.wayLat     = -1;
     bld.wayLon     = -1;
     bld.pumaID     = -1;
+    // Save the original building shape for future reference
+    bld.shape      = ring;
     // Return the building
     return bld;
 }
@@ -101,6 +103,10 @@ Building::create(int id, int sqFootage, long wayID,
     bld.wayLat     = wayLat;
     bld.wayLon     = wayLon;
     bld.pumaID     = pumaID;
+    // Create the origShape ring as well
+    bld.shape      = Ring(Point(topLon, topLat), Point(botLon, botLat),
+                          population, id, id);
+    bld.shape.setKind(Ring::Kind::SYNTH_BUILDING_RING);
     // Return the building
     return bld;
 }
@@ -132,13 +138,16 @@ Building::write(std::ostream& os, const bool writeHeader,
 void
 Building::read(std::istream& is) {
     // Read information for this building
-    std::string bld;     // string to be read and discarted
+    std::string bld;     // string to be read and discarded
     size_t hldSize = 0;  // Number of households
     is >> bld;
     is >> id     >> levels >> population >> attributes
        >> std::boolalpha   >> isHome     >> std::quoted(kind)
        >> sqFootage        >> topLon     >> topLat >> botLon >> botLat
        >> wayID  >> wayLat >> wayLon     >> pumaID >> hldSize;
+    // Create the shape for this building
+    shape = Ring(Point(topLon, topLat), Point(botLon, botLat),
+                 population, id, id);
 }
 
 void

@@ -117,13 +117,9 @@ XFigHelper::drawRect(int x, int y, int width, int height, int colorCode,
 }
 
 void
-XFigHelper::generateColorTable() {
-    // Dump 100 custom color codes for further use.
-    int colorCode = 33;
-    struct Color { int red; int green; int blue; };
-    Color lowColor = { 10, 10, 225 }, midColor = { 225, 225, 10 },
-          hiColor  = { 225, 10, 10 };
-    for (int percent = 0; (percent < 101); percent++) {
+XFigHelper::generateColorTable(const Color& lowColor, const Color& midColor,
+                               const Color& hiColor, int colorCode) {
+   for (int percent = 0; (percent < 101); percent++) {
         Color clr1 = lowColor, clr2 = midColor;
         int perc = percent;
         if (percent > 50) {
@@ -141,6 +137,14 @@ XFigHelper::generateColorTable() {
            << colorString << "\n";
         colorCode++;
     }    
+}
+
+void
+XFigHelper::generateColorTable() {
+    // Dump 100 custom color codes for further use.
+    Color lowColor = { 10, 10, 225 }, midColor = { 225, 225, 10 },
+          hiColor  = { 225, 10, 10 };
+    generateColorTable(lowColor, midColor, hiColor);
 }
 
 void
@@ -217,11 +221,11 @@ void
 XFigHelper::drawScaleBar(const int x, const int y,
                          const int width, const int height, 
                          std::vector<double> tics, const int fontSize,
-                         const int layer) {
+                         const int layer, const int startColor) {
     const int diffX = width / 100;
     size_t currTic = 0;
     for (int currX = x, i = 0; (i < 101); i++, currX += diffX) {
-        drawRect(currX, y, diffX, height, 32 + i, layer, 0);
+        drawRect(currX, y, diffX, height, startColor + i, layer, 0);
         if ((currTic < tics.size()) && (tics[currTic] == i)) {
             // Tick at this percentage.
             const int value = tics[currTic + 1];

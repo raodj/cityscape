@@ -369,8 +369,8 @@ ModelGenerator::writePopRing(std::ostream& os, const int idx,
     // Print the top-left and bottom-right coordinates for this ring,
     // based on the assumption that this ring has been created
     // correctly as per expectations
-    ASSERT( pr.getVertexCount() == 5 );
-    const Point topLeft = pr.getVertex(0), botRight = pr.getVertex(2);
+    Point topLeft, botRight;
+    pr.getBounds(topLeft, botRight);
     // Write the coordinates out (lat lon format)
     const std::streamsize prec =
         os.precision(std::numeric_limits<double>::digits10 + 1);
@@ -579,7 +579,7 @@ ModelGenerator::extractWays() {
     const std::string ElementNd  = "nd",  RefAttr = "ref", TagElement = "tag";
     const std::string Name = "name", Name1 = "name_1";
     // Track number of ways that have speed set.
-    int knowSpeedCount = 0;
+    int knowSpeedCount = 0, osmHasSpeedCount = 0;
     // Find our root node
     rapidxml::xml_node<> * osm = osmXML.first_node("osm");
     std::cout << "Extracting ways..." << std::flush;
@@ -691,6 +691,8 @@ ModelGenerator::extractWays() {
                 // Setup the speed limit if it is not already set.
                 if (wayEntry.maxSpeed == -1) {
                     wayEntry.maxSpeed = estimateSpeedLimit(wayType);
+                } else {
+                    osmHasSpeedCount++;
                 }
                 // Setup loop flag
                 wayEntry.hasLoop = hasLoop;
@@ -748,6 +750,7 @@ ModelGenerator::extractWays() {
         std::cout << "Number of dead ends: " << deadEnds << std::endl;
     }  // parallel
     std::cout << "Extracted " << wayMap.size() << " ways. "
+              << osmHasSpeedCount << " ways had speed limit set in OSM. "
               << knowSpeedCount << " ways have speed limit set.\n";
 }
 
@@ -933,7 +936,7 @@ ModelGenerator::processBuildingElements(rapidxml::xml_node<>* node,
     // Extract building ID for debugging
     const KeyValue id = getKeyValue(node, IDAttr, "version");
     const int bldID   = std::stol(id.first);
-    bool debug = (bldID == 295875953);
+    const bool debug = (bldID == 1156799229);
     
     if (debug) {
         std::cout << "DEBUG processBuildingElements: Starting for building " << bldID << "\n";
@@ -1183,16 +1186,8 @@ ModelGenerator::checkExtractBuilding(rapidxml::xml_node<>* node,
     // Extract the unique IDs for the building
     const KeyValue id = getKeyValue(node, IDAttr, VerAttr);
     const int bldID   = std::stol(id.first);
-    
-    // DEBUG: Check for the specific building we're looking for
-    if (bldID == 295875953) {
-        std::cout << "DEBUG: Found building 295875953 - checking if it's ignored\n";
-    }
-    
+
     if (bldIgnoreIDs.find(bldID) != bldIgnoreIDs.end()) {
-        if (bldID == 295875953) {
-            std::cout << "DEBUG: Building 295875953 is in ignore list!\n";
-        }
         return invalidBld;  // This building is to be ignored.
     }
     // Get a helper method to process the building data first.
@@ -1202,14 +1197,7 @@ ModelGenerator::checkExtractBuilding(rapidxml::xml_node<>* node,
     std::vector<long> nodes;
     if (!processBuildingElements(node, vertexLat, vertexLon,
                                  buildingType, levels, nodes, isHome)) {
-        if (bldID == 295875953) {
-            std::cout << "DEBUG: Building 295875953 failed processBuildingElements check\n";
-        }
         return invalidBld;  // Invalid building
-    }
-    
-    if (bldID == 295875953) {
-        std::cout << "DEBUG: Building 295875953 passed processBuildingElements, isHome=" << isHome << "\n";
     }
     
     // This is a valid building.  For convenience we create a
@@ -1217,31 +1205,16 @@ ModelGenerator::checkExtractBuilding(rapidxml::xml_node<>* node,
     ASSERT(vertexLat.size() > 2);
     Ring ring(bldID, -1, Ring::BUILDING_RING, vertexLat.size(),
               &vertexLon[0], &vertexLat[0], {
-                  {0, "bldID", std::to_string(bldID)}});
-    
-    if (bldID == 295875953) {
-        std::cout << "DEBUG: Building 295875953 ring area: " << ring.getArea() << "\n";
-    }
-    
+                  {0, "bldID", std::to_string(bldID)}});    
     if (ring.getArea() < 9e-06) {
         // Area is less than 250 sq.foot. Ignore this building.
-        if (bldID == 295875953) {
-            std::cout << "DEBUG: Building 295875953 area too small: " << ring.getArea() << "\n";
-        }
         return invalidBld;
     }
     const int popRingID = getPopRing(ring);
     if (!popRings.empty() && (popRingID == -1)) {
         // Ignore this building as it is not in the community areas we
         // are interested in.
-        if (bldID == 295875953) {
-            std::cout << "DEBUG: Building 295875953 not in any population ring\n";
-        }
         return invalidBld;
-    }
-
-    if (bldID == 295875953) {
-        std::cout << "DEBUG: Building 295875953 passed all checks, creating building object\n";
     }
 
     // Compute the nearest way and intersection for the building.
@@ -1252,22 +1225,12 @@ ModelGenerator::checkExtractBuilding(rapidxml::xml_node<>* node,
                                         bld.wayLat, bld.wayLon);
     if (bld.wayID == -1) {
         // Could not find an entrace to a given building.
-        if (bldID == 295875953) {
-            std::cout << "DEBUG: Building 295875953 - no nearest intersection found\n";
-        }
         return invalidBld;
-    }
-    
-    if (bldID == 295875953) {
-        std::cout << "DEBUG: Building 295875953 successfully created!\n";
     }
     
     // Setup the PUMA ID (if any for this building)
     pumaIndex = pums.findPUMAIndex(ring.getCentroid(), pumaIndex);
     if (pumaIndex == -1) {
-        if (bldID == 295875953) {
-            std::cerr << "DEBUG: Warning: Unable to find PUMA ID for building 295875953\n";
-        }
         bld.pumaID = -1;
     } else {
         // Set the ID of the PUMA ring rather than index to ease cross
@@ -1502,8 +1465,13 @@ ModelGenerator::findNearestIntersection(const Ring& bldRing,
     const std::set<long>& wayIDs = popRingID != -1 ?
         popAreaWayIDs.at(popRingID) : getWayIDs();
     for (const int wayID : wayIDs) {
+        const Way& way = wayMap.at(wayID);      
+        // We use only certain streets for entryways.
+        if ((way.kind != Way::residential) && (way.kind != Way::primary) &&
+	    (way.kind != Way::secondary) && (way.kind != Way::tertiary)) {
+	    continue;  // Not eligible for entrance.
+        }
         // Find the minimum perpendicular distance to this way.
-        const Way& way = wayMap.at(wayID);
         double interWayLat = -1, interWayLon = -1;
         const double dist = findNearestIntersection(entrance, way, interWayLat,
                                                     interWayLon);
@@ -1759,10 +1727,19 @@ ModelGenerator::createHomesOnEmptyWays(std::ostream& os) {
 	// boundary edges some streets will extend beyond the boundary. In 
 	// such cases attempts are made but homes are not added because a ring
 	// was not found
-        const auto [genHomes, attempts] = generateHomes(way);
-        genHomeCount      += genHomes;
-        os << "Way #" << way.id << " is empty. Generated " << genHomes
-           << " homes after making " << attempts << " attempts.\n";
+        
+        // First try to see if all the homes can be generated without
+        // collisons.
+        if (way.id == 42706244) {
+            std::cerr << "Processing problem way.\n";
+        }
+        auto [genHomes, attempts] = generateHomes(way, true);
+        // if (genHomes > 0) {
+        //     auto [genHomes, attempts] = generateHomes(way);
+        //     genHomeCount      += genHomes;
+        //     os << "Way #" << way.id << " is empty. Generated " << genHomes
+        //        << " homes after making " << attempts << " attempts.\n";
+        // }
     }
     // Finally print number of empty ways.
     os << "Out of " << wayMap.size() << " ways, "  << emptyWayCount
@@ -1771,7 +1748,8 @@ ModelGenerator::createHomesOnEmptyWays(std::ostream& os) {
 }    
 
 std::tuple<int, int>
-ModelGenerator::generateHomes(Way& way, const double spacing,
+ModelGenerator::generateHomes(Way& way, const bool addToModel,
+                              const double spacing,
                               const double sqFoot, const double depth) {
     // Curr node is the current lat,lon point where the home will be
     // created. This value is updated as homes are added.
@@ -1783,6 +1761,7 @@ ModelGenerator::generateHomes(Way& way, const double spacing,
     // The index of the node up to which we have calculated spaceLeft
     size_t nodeIdx = 1;  // Index of current node in the way
     int attempts   = 0;  // Checks made to see if synthetic home fits
+    int numBlds    = 0;  // Number of buildings added.
     // Create homes along the way, while updating various variables.
     do {
         // Check to see if we have enough space to create a home. If
@@ -1801,14 +1780,20 @@ ModelGenerator::generateHomes(Way& way, const double spacing,
             getPoint(currNode.latitude, currNode.longitude, nextNode.latitude,
                      nextNode.longitude, spacing / 2, homeLat, homeLon);
 	    attempts++;
+            int popRing = -1;
             if (inBetween(currNode.latitude, nextNode.latitude, homeLat)   &&
                 inBetween(currNode.longitude, nextNode.longitude, homeLon) &&
-                (getPopRing(homeLat, homeLon) != -1)) {
+                ((popRing = getPopRing(homeLat, homeLon)) != -1)) {
                 // Create home on either side of this way using
                 // helper method.
-                generateHomes(currNode, nextNode, homeLat, homeLon,
-                              spacing, depth, sqFoot, way.id);
-                way.numBuildings += 2;
+                const bool collisonFound = 
+                    generateHomes(currNode, nextNode, homeLat, homeLon,
+                                  spacing, depth, sqFoot, way.id,
+                                  popRing, addToModel);
+                if (collisonFound) {
+                    return {0, attempts};
+                }
+                numBlds += 2;
 	    }
 	    // Move the currNode to the next home location and
 	    // decrease the space left.
@@ -1820,14 +1805,18 @@ ModelGenerator::generateHomes(Way& way, const double spacing,
     } while ((spaceLeft >= spacing) || (nodeIdx < way.nodeList.size()));
 
     // Return the number of buildings created for this way
-    return {way.numBuildings, attempts};
+    if (addToModel) {
+        way.numBuildings += numBlds;
+    }
+    return {numBlds, attempts};
 }
 
-void
+bool
 ModelGenerator::generateHomes(const Node& currNode, const Node& nextNode,
                               const double homeLat, const double homeLon,
                               const double spacing, const double depth,
-                              const double sqFoot,  const int wayID) {
+                              const double sqFoot,  const int wayID,
+                              const int popRing, const bool addToModel) {
     // To get the corners of the building we need to calcluate the
     // offset of the building from the way. Compute the delta in
     // points's latitude and longitude to ease rotation around the
@@ -1867,6 +1856,16 @@ ModelGenerator::generateHomes(const Node& currNode, const Node& nextNode,
         std::cerr << "Warning: Unable to find PUMA ID for synthetic building ";
         home1.write(std::cerr, true);   // print information about the building
     }
+    if (!addToModel) {
+        // Find if the synthetic home collides with any other existing
+        // shapes.
+        const bool collides = hasCollisions(popRings.at(popRing), home1) ||
+            hasCollisions(popRings.at(popRing), home2);
+        return collides;
+    } else {
+        const bool collides = hasCollisions(popRings.at(popRing), home1) ||
+            hasCollisions(popRings.at(popRing), home2);
+    }
     // Add the created buildings to the list
     buildings.push_back(home1);
     buildings.push_back(home2);
@@ -1876,6 +1875,33 @@ ModelGenerator::generateHomes(const Node& currNode, const Node& nextNode,
         drawBuilding(home1);
         drawBuilding(home2);
     }
+    return false;  // Assume no collisions
+}
+
+bool
+ModelGenerator::hasCollisions(const Ring& popRing, const Building& synHome) const {
+    if (synHome.id == 530069) {
+        std::cerr << "Checking collisions for home " << synHome.id << std::endl;
+    }
+    for (const Building& bld : buildings) {
+        // if (bld.id == 388158125) {
+        //     std::cerr << "Checking building in question.\n";
+        // }
+        if (bld.attributes != popRing.getRingID()) {
+            continue;  // Building is not in the ring of interest
+        }
+        if (bld.getShape().intersects(synHome.getShape())) {
+            if (synHome.id == 530069) {
+                std::cerr << "The intersection logic worked fine for bld " 
+                          << bld.id << '\n';
+            }
+            return true;  // collision found.
+        } else if (synHome.id == 530069) {
+            std::cerr << "The intersection logic DID NOT work for bld "
+                      << bld.id << '\n';
+        }
+    }
+    return false;
 }
 
 void

@@ -92,6 +92,18 @@ protected:
     int getRingForGrid(const ShapeFile& shapes, const double xCoord,
                        const double yCoord) const;
 
+    /** Internal helper method to create a ring with tight bounds
+        reflecting a city's boundary.
+
+        When generating population information, the rings at the
+        boundary of cities needs to be suitably adjust to obtain
+        correct intersection so that the rings don't exceed the bounds
+        of a city.  This method helps to check if the given ring fits
+        within the shapes. If not, it creates a suitable intersecting
+        ring and returns the value.
+    */
+    Ring intersectWithShape(const ShapeFile& shapes, const Ring& srcRing) const;
+    
 private:
     /** The total number of x-entries in the raster layer */
     int gridWidth;
