@@ -204,6 +204,12 @@ public:
                       const int fontSize = 12,
                       const int layer = 60, const int startColor = 32);
 
+    void drawVerticalScaleBar(const int x, const int y,
+                              const int width, const int height, 
+                              std::vector<double> tics,
+                              const int fontSize = 12,
+                              const int layer = 60, const int startColor = 32);
+    
     /** Helper method generate color table.
 
         This method is invoked from the dumpHeader() method to

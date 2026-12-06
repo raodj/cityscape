@@ -81,7 +81,10 @@ ModelValidator::run(int argc, char *argv[]) {
     }
     // Intersect the census tracts with city boundaries to retain just the
     // tracts that overlap with city bounds.
-    const ShapeFile cityCensusTracts = intersections(cityBounds, censusTracts);
+    std::cout << "include tracts count = " << cmdLineArgs.includeTracts.size() << std::endl;
+    const ShapeFile cityCensusTracts =
+        intersections(cityBounds, censusTracts, cmdLineArgs.includeTracts,
+                      cmdLineArgs.excludeTracts);
 
     // Next load the population for each of the tracts from the census data
     // CSV file.
@@ -111,24 +114,33 @@ ModelValidator::run(int argc, char *argv[]) {
         totCensusPop += censusPop;
         totModelPop  += modelPop;
         if (censusPop > modelPop) {
-            error  = std::abs(censusPop - modelPop) * 100.0 / censusPop;
-        } else {
-            error  = std::abs(censusPop - modelPop) * 100.0 / modelPop;
+            // error  = std::abs(censusPop - modelPop) * 100.0 / censusPop;
+            error  = (censusPop - modelPop) * 100.0 / censusPop;
+        } else if (modelPop > censusPop) {
+            // error  = std::abs(censusPop - modelPop) * 100.0 / modelPop;
+            error  = (censusPop - modelPop) * 100.0 / modelPop;
         }
         // Create a new population ring for drawing.
         Ring rng(srcRng);
         rng.setKind(Ring::POPULATION_RING);
         rng.setPopulation(error);
+        rng.addInfo(2, "census_pop", std::to_string(censusPop));
+        rng.addInfo(2, "model_pop",  std::to_string(modelPop));
+        rng.addInfo(2, "bld_count", std::to_string(bldCount));
+        rng.addInfo(2, "synHomeCount", std::to_string(synHomeCount));
 #pragma omp critical
         {
             cityTracts.addRing(rng);
-            totalErr += error;
+            totalErr += std::abs(error);
             std::cout << affgeoID << ", " << censusPop << ",  " << modelPop
                       << ", " << error << ", " << bldCount << ", "
                       << synHomeCount << "\n";
         }
-    }
+    }  // parallel-for
+ 
     const double avgTotErr = totalErr / cityCensusRings.size();
+    std::cout << "Total error: " << totalErr << " from " 
+              << cityCensusRings.size() << " tracts.\n";
     std::cout << "Total average error: " << avgTotErr << std::endl;
     std::cout << "Total cenus pop: " << totCensusPop << ", model pop: "
               << totModelPop << std::endl;
@@ -155,12 +167,12 @@ ModelValidator::run(int argc, char *argv[]) {
                   << std::endl;
         return 4;
     }
-    fig.generateColorTable({10, 225, 10}, {255, 255, 10}, {225, 10, 10});
+    fig.generateColorTable({10, 10, 225}, {10, 225, 10}, {225, 10, 10});
     // Get the clip bounds to align the top-left corner at zero
     int xClip = -1, yClip = -1;
     cityTracts.genXFig(fig, xClip, yClip, cmdLineArgs.figScale, false,
                        {}, true, cmdLineArgs.xfigFilePath, 50, BLACK, false,
-                       0, 100, 10);
+                       -100, 100, 10, false);
     
     // cityTracts.genXFig(cmdLineArgs.xfigFilePath, cmdLineArgs.figScale);
     return 0;  // All went well.
@@ -231,10 +243,10 @@ ModelValidator::drawBuildings(const OSMData& model, XFigHelper& fig,
         for (const auto& bldEntry : model.buildingMap) {
             const Building& bld = bldEntry.second;  // Reference to building
             // Ignore buildings that are not in a specific ring, if set.
-            if ((cmdLineArgs.drawPopRingID != -1) &&
+            /* if ((cmdLineArgs.drawPopRingID != -1) &&
                 (bld.attributes != cmdLineArgs.drawPopRingID)) {
                 continue;  // This building is not in the population ring.
-            }
+                }*/
             // Create a ring for this building if the info is non-zero
             // Get info to use as population for the building
             int info = bld.getInfo(infoKey);
@@ -250,12 +262,12 @@ ModelValidator::drawBuildings(const OSMData& model, XFigHelper& fig,
     if (cmdLineArgs.drawWays) {
         for (const auto& wayEntry : model.wayMap) {
             const Way& way = wayEntry.second;
-            if ((cmdLineArgs.drawPopRingID != -1) &&
+            /*if ((cmdLineArgs.drawPopRingID != -1) &&
                 !isInRing(model, model.popRings.at(cmdLineArgs.drawPopRingID),
                           way)) {
                 // This way is not in the ring of interest.
                 continue;
-            }
+                }*/
             combined.addRing(getWayRing(model, way));
         }
     }
@@ -381,16 +393,18 @@ ModelValidator::processArgs(int argc, char *argv[]) {
          &cmdLineArgs.figScale, ArgParser::INTEGER},
         {"--label-cols", "Shapes metadata columns to use for labels",
          &cmdLineArgs.labelColNames, ArgParser::STRING_LIST},
-        {"--key-info", "Key building info to plot [households, people]",
-         &cmdLineArgs.key_info, ArgParser::STRING},
         {"--model", "The model text file to be validated",
          &cmdLineArgs.modelFilePath, ArgParser::STRING},
         {"--draw-buildings", "Draw building rings from the model",
          &cmdLineArgs.drawBuildings, ArgParser::BOOLEAN},
         {"--draw-ways", "Draw roadways in the model",
          &cmdLineArgs.drawWays, ArgParser::BOOLEAN},
-        {"--pop-ring", "ID of population ring to draw buildings",
-         &cmdLineArgs.drawPopRingID, ArgParser::INTEGER},
+        {"--tract-lap-perc", "Tract to community shape overlap percentage [0-1]",
+         &cmdLineArgs.tractOverlapPerc, ArgParser::DOUBLE},
+        {"--include-tracts", "Tract GEOIDs that must be included",
+         &cmdLineArgs.includeTracts, ArgParser::STRING_LIST},
+        {"--exclude-tracts", "Tract GEOIDs that must be exclude",
+         &cmdLineArgs.excludeTracts, ArgParser::STRING_LIST},
         {"", "", NULL, ArgParser::INVALID}
     };
     // Process the command-line arguments.
@@ -432,7 +446,9 @@ ModelValidator:: checkArg(const std::string& cmdLineArg,
 
 ShapeFile
 ModelValidator::intersections(const ShapeFile& primary,
-                             const ShapeFile& secondary) const {
+                              const ShapeFile& secondary,
+                              const StringList& includeList,
+                              const StringList& excludeList) const {
     // The resulting shapefile with shapes from secondary that
     // intersect with the primary.
     ShapeFile intersection;
@@ -455,7 +471,12 @@ ModelValidator::intersections(const ShapeFile& primary,
                     isCenterInPriRing = priRing.contains(interCentroid.second,
                                                          interCentroid.first);
                 }
-                if (interRing.getArea() / secRing.getArea() > 0.5) {
+                const std::string geoId = secRing.getInfo("GEOID");
+                const bool mustInclude = isInList(includeList, geoId);
+                const bool mustExclude = isInList(excludeList, geoId);
+                if (!mustExclude &&
+                    (mustInclude ||
+                     (interRing.getArea() / secRing.getArea() > 0.1))) {
                     // Found a match.
 #pragma omp critical (intersect)
                     {  // critical section 

@@ -81,7 +81,8 @@ public:
                  const std::string& outFileName = "",
                  const int startLayer = 50, const int lineColor = BLACK,
                  const bool logScale = true, const double scaleMin = -1,
-		 const double scaleMax = -1, const double scaleTicks = 10) const;
+		 const double scaleMax = -1, const double scaleTicks = 10,
+                 const bool horizScaleBar = true) const;
 
     void getBounds(double& minX, double& minY, double& maxX,
                    double& maxY) const;
@@ -101,7 +102,7 @@ public:
     void drawLogScale(XFigHelper& fig, const double minPop, const double maxPop,
                       const int mapSize = 4096, const int scale = 136500) const;
     void drawLinearScale(XFigHelper& fig, const double min, const double max, const int tics,
-                         const int mapSize = 4096, const int scale = 136500) const;
+                         const int mapSize = 4096, const bool horizScaleBar = true, const int scale = 136500) const;
  
 protected:
     bool loadStatus(const std::string& dbfFileName,

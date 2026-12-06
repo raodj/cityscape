@@ -240,7 +240,7 @@ ShapeFile::logScalePop(const double pop, const double minPop,
 double
 ShapeFile::scalePop(const double pop, const double minPop,
                     const double maxPop) const {
-    return pop * 100.0 / (maxPop - minPop);
+    return (pop - minPop) * 100.0 / (maxPop - minPop);
 }
 
 void
@@ -251,7 +251,8 @@ ShapeFile::genXFig(XFigHelper& fig, int& xClip, int& yClip,
                    const std::string& outFileName, const int startLayer,
                    const int lineColor, const bool logScale,
 		   const double scaleMin, const double scaleMax,
-                   const double scaleTicks) const {
+                   const double scaleTicks,
+                   const bool horizScaleBar) const {
     if ((xClip == -1) || (yClip == -1)) {
         // Here we compute the bounds. Otherwise we just use the
         // specified x and y clip
@@ -305,9 +306,9 @@ ShapeFile::genXFig(XFigHelper& fig, int& xClip, int& yClip,
         drawLogScale(fig, minPop, maxPop, mapSize);
     } else {
         if ((scaleMin != -1) && (scaleMax != -1)) {
-            drawLinearScale(fig, scaleMin, scaleMax, scaleTicks, mapSize);
+            drawLinearScale(fig, scaleMin, scaleMax, scaleTicks, mapSize, horizScaleBar);
         } else {
-            drawLinearScale(fig, minPop, maxPop, scaleTicks, mapSize);
+            drawLinearScale(fig, minPop, maxPop, scaleTicks, mapSize, horizScaleBar);
         }
     }
 }
@@ -315,16 +316,18 @@ ShapeFile::genXFig(XFigHelper& fig, int& xClip, int& yClip,
 void
 ShapeFile::drawLinearScale(XFigHelper& fig, const double min,
                            const double max, const int ticks,
-                           const int mapSize,  const int scale) const {
+                           const int mapSize, const bool horizScaleBar,
+                           const int scale) const {
+    // The format for tics is percentage, label_val.
     std::vector<double> tics = {0, min};
     const double stepVal = (max - min) / ticks;
     double prevTickVal = min;
     for (int i = 1; i < ticks; i++) {
         const double tickVal = (min + stepVal * i);
-        const double tickPer = tickVal * 100.0 / (max - min);
+        const double tickPer = (tickVal - min) * 100.0 / (max - min);
         if (tickVal > prevTickVal) {
+            tics.push_back(tickPer);            
             tics.push_back(tickVal);
-            tics.push_back(tickPer);
             prevTickVal = tickVal;
         }
     }
@@ -333,10 +336,17 @@ ShapeFile::drawLinearScale(XFigHelper& fig, const double min,
     // The scale bar is drawn proportional to the size of the map
     // so that it is readable/visible.  For this we have to play a
     // bit with scale to make this visually appealing.
-    fig.drawScaleBar(XFIG_SCALE, mapSize / XFIG_SCALE / 3.3,
-                     100 * mapSize / scale * XFIG_SCALE,  // width
-                     5 * mapSize / scale * XFIG_SCALE, tics,
-                     3 * mapSize / scale, 60, 33);
+    if (horizScaleBar) {
+        fig.drawScaleBar(XFIG_SCALE, mapSize / XFIG_SCALE / 3.3,
+                         100 * mapSize / scale * XFIG_SCALE,  // width
+                         7 * mapSize / scale * XFIG_SCALE, tics,
+                         6 * mapSize / scale, 60, 33);
+    } else {
+        fig.drawVerticalScaleBar(XFIG_SCALE, XFIG_SCALE,
+                                 7 * mapSize / scale * XFIG_SCALE,  // width
+                                 100 * mapSize / scale * XFIG_SCALE,  // height
+                                 tics, 6 * mapSize / scale, 60, 33);        
+    }
 }
 
 void

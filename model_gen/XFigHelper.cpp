@@ -232,13 +232,41 @@ XFigHelper::drawScaleBar(const int x, const int y,
             int ticX = currX + (i == 100 ? diffX : (i != 0 ? (diffX / 2) : 0));
             drawLine(ticX, y, ticX, y + height + XFIG_SCALE * 3,
                      BLACK, layer);
-            drawText(std::to_string(value), currX, y + height + XFIG_SCALE * 4,
+            const int offset = std::min(1800, std::max(XFIG_SCALE * 4,
+                                                      height / 5));
+            drawText(std::to_string(value), currX, y + height + offset,
                      CENTER_JUSTIFIED, 14, fontSize, BLACK, layer - 2);
             currTic += 2;
         }
     }
     // Finally draw bounding rectangle to make it look nice
     drawRect(x, y, width + diffX, height, BLACK, layer - 2, 1, NO_FILL);
+}
+
+void
+XFigHelper::drawVerticalScaleBar(const int x, const int y,
+                                 const int width, const int height, 
+                                 std::vector<double> tics, const int fontSize,
+                                 const int layer, const int startColor) {
+    const int diffY = height / 100;
+    size_t currTic = 0;
+    for (int currY = y, i = 0; (i < 101); i++, currY += diffY) {
+        drawRect(x, currY, width, diffY, startColor + i, layer, 0);
+        if ((currTic < tics.size()) && (tics[currTic] == i)) {
+            // Tick at this percentage.
+            const int value = tics[currTic + 1];
+            int ticY = currY + (i == 100 ? diffY : (i != 0 ? (diffY / 2) : 0));
+            drawLine(x - XFIG_SCALE * 3, ticY, x + width, ticY,
+                     BLACK, layer);
+            const int offset = std::min(1800, std::max(XFIG_SCALE * 4,
+                                                      width / 5));
+            drawText(std::to_string(value), x - offset, ticY - diffY * 3,
+                     RIGHT_JUSTIFIED, 14, fontSize, BLACK, layer - 2);
+            currTic += 2;
+        }
+    }
+    // Finally draw bounding rectangle to make it look nice
+    drawRect(x, y, width, height + diffY, BLACK, layer - 2, 1, NO_FILL);
 }
 
 #endif

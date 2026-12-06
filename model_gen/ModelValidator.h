@@ -127,13 +127,21 @@ protected:
         just the relevant census tract for further analysis.
 
         \param[in] primary The primary shape file to be used for
-        intersections.
+        intersections. E.g. city boundaries or typically larger shapes.
 
         \param[in] secondary The secondary shape file to be used for
-        intersections.
+        intersections. E.g. census tracts or typically smaller shapes.
+
+        \param[in] includeList The list of secondary shape file to be
+        included.
+
+        \param[in] excludeList The list of secondary shapes that
+        should not be included.
     */
     ShapeFile intersections(const ShapeFile& primary,
-                            const ShapeFile& secondary) const;
+                            const ShapeFile& secondary,
+                            const StringList& includeList = {},
+                            const StringList& excludeList = {}) const;
 
     int getInfo(const Building& bld, const std::string& infoKey) const;
     
@@ -143,6 +151,10 @@ protected:
     Ring getBldRing(int bldId, const Building& bld,
                     const std::string& infoKey) const;
 
+    bool isInList(const StringList& list, const std::string& val) const {
+        return std::find(list.begin(), list.end(), val) != list.end();
+    }
+    
 protected:
     /** Helper method to generate an arc-ring for a given way to ease
         plotting
@@ -271,24 +283,11 @@ private:
         */
         int figScale = 16384000;
         
-        /** The key attribute/information based on which the buildings
-            are to be color coded.  The legal values are: "people",
-            "households", "avg_income".
-        */
-        std::string key_info = "avg_income";
-
-        
         /** Flag to indicate if building rings from the model are to
             be drawn.  This flag is enabled by the --draw-buildings
             command-line option.
         */
         bool drawBuildings = false;
-
-        /** Flag to indicate if community shapes (from shapefiles) are
-            to be drawn.  This flag is enabled by the --draw-communities
-            command-line option.
-        */
-        bool drawCommunities = false;
 
         /** Flag to indicate if population rings from the model are to
             be drawn.  This flag is enabled by the --draw-populations
@@ -301,18 +300,21 @@ private:
          */
         std::string modelFilePath;
 
-        /** The population ring whose detailed buildings are to be
-            dumped in the XFIG file.
-        */
-        int drawPopRingID = -1;
-
-        /** The PUMA ring whose detailed buildings are to be dumped in
-            the XFIG file.
-        */
-        int drawPUMAid = -1;
-
         /** Draw roadways in the model */
         bool drawWays = false;
+
+        /** Census to community overlap percentage to use to include tract */
+        bool tractOverlapPerc = 0.3;
+
+        /** Census tracts to include. This is useful when small
+            islands (like in NYC) are mapped to one large tract and
+            hence the overlap percentage is too small */
+        ArgParser::StringList includeTracts;
+
+        /** Census tracts to exclude. This is useful in case some
+            tracts at edges of boundaries get accidentally
+            included. */
+        ArgParser::StringList excludeTracts;
     } cmdLineArgs;
 
     /** This is just a copy of the command-line arguments supplied to
