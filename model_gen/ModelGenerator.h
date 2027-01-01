@@ -904,7 +904,14 @@ private:
         *  structure as another home.
         */
         double homeDistanceThreshold = 15.0;
-        
+
+        /** If this flag is true, then speeds estimated for ways
+            (i.e., the OSM does not have a maxSpeed set) then those
+            speeds are reported as negative values.  This negative
+            values are still loaded as positive values but are useful
+            for performing sensitivity analysis.
+         */
+        bool setEstSpeedAsNegative = false;
     } cmdLineArgs;
 
     /** The unordered map that holds information about the nodes

@@ -64,12 +64,17 @@ ScheduleGenerator::run(int argc, char *argv[]) {
 
     // Next load the model from the specified model file.
     OSMData model;
-    if ((error = model.loadModel(cmdLineArgs.modelFilePath)) != 0) {
+    if ((error = model.loadModel(cmdLineArgs.modelFilePath,
+                                 cmdLineArgs.speedScale)) != 0) {
         std::cerr << "Error loading model from: " << cmdLineArgs.modelFilePath
                   << std::endl;
         return error;
     }
 
+    // For sensitivity analysis of ways with speed limits we print
+    // this extra data for cross checking...
+    printWaySpeeds(model);
+    
     // Generate schedules for every person in the home buildings in
     // the model
     XFigHelper xfig;
@@ -165,7 +170,7 @@ ScheduleGenerator::generateSchedule(OSMData& model, XFigHelper& fig,
                                          
     // Below is a debugging artifact for radius-based assignment
     //std::cout << wbs.getJwtrnsIdx() << std::endl;
-    wbs.assignWorkBuilding(argc, argv);
+    wbs.assignWorkBuilding(argc, argv, cmdLineArgs.speedScale != 0);
 }
 
 Ring
@@ -298,6 +303,8 @@ ScheduleGenerator::processArgs(int argc, char *argv[]) {
          &cmdLineArgs.outTrvlEstFile, ArgParser::STRING},
         {"--use-trvl-est", "Input file to read travel estimate matrix",
          &cmdLineArgs.useTrvlEstFile, ArgParser::STRING},
+        {"--scale-speed", "Scale max-speed estimate for ways for sensistivity analysis",
+         &cmdLineArgs.speedScale, ArgParser::DOUBLE},
         {"", "", NULL, ArgParser::INVALID}
     };
     // Process the command-line arguments.
@@ -343,6 +350,18 @@ ScheduleGenerator::intersections(const ShapeFile& primary,
 
     // Return intersecting shapes back.
     return intersection;
+}
+
+void
+ScheduleGenerator::printWaySpeeds(const OSMData& model) {
+    std::unordered_map<int, int> speedCountMap;
+    for (const auto& [id, way] : model.wayMap) {
+        speedCountMap[way.maxSpeed]++;
+    }
+    std::cout << "Ways distribution of speed: count\n";
+    for (const auto& [speed, count]: speedCountMap) {
+        std::cout << speed << ": " << count << std::endl;
+    }
 }
 
 int main(int argc, char *argv[]) {

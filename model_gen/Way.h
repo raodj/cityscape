@@ -66,8 +66,10 @@ public:
     /** The type of this ay */
     Way::Kind kind = Way::unknown_way;
 
-    /** The maximum speed associated with this way */
-    int maxSpeed = -1;
+    /** The maximum speed associated with this way. The maxSpeed is
+        set to be a negative value is the speed is  an
+        estimate and not the actual speed from OSM.  */
+    int maxSpeed = 0;
 
     /** Flag to indicate if the way is a dead-end or culdesac (i.e.,
         no nodes with reference count > 2) */
@@ -127,8 +129,13 @@ public:
 
         \param[in,out] is The input stream from where the information
         for this way is to be read.
+
+        \param[in] speedScale An optional flag to scale the speed of
+        ways whose's speed was estimated (and not actual value from
+        the OSM). The actual speed for the way is determined using the
+        formula: maxSpeed = abs(maxSpeed) + abs(maxSpeed * speedScale)        
     */
-    void read(std::istream& is);
+    void read(std::istream& is, const double speedScale = 0);
 
     /** Convenience method to get the information associated with this
         way to be included when creating rings.

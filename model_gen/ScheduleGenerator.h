@@ -298,6 +298,14 @@ protected:
                         BuildingList& candidateWorkBlds,
                         const PUMSPerson& person,
                         const int timeMargin);
+
+    /** For sensitivity analysis of ways with speed limits we print
+        this extra data for cross checking the speed limits based on
+        the speed scale (if any) specified.  This method prints a
+        count of different ways with a given speed limit.
+    */
+    void printWaySpeeds(const OSMData& model);
+    
 private:
     /** This is a simple inner class that is used to conveniently
         encapsulate various command-line arguments that is used by the
@@ -433,6 +441,15 @@ private:
            command-line argument.
         */
         std::string useTrvlEstFile;
+
+        /**
+           An scale factor to scale the max-speed for ways whose
+           speed-limit was estimated (rather than from the OSM). This
+           scale is useful for performing sensitivity analysis.  The
+           maxSpeed is computed as --
+           std::abs(maxSpeed + maxSpeed * speedScale)
+        */
+        double speedScale = 0;
         
     } cmdLineArgs;
 

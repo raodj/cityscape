@@ -60,12 +60,17 @@ Way::write(std::ostream& os, const bool writeHeader,
 }
 
 void
-Way::read(std::istream& is) {
+Way::read(std::istream& is, const double speedScale) {
     // Read the information for this way
     std::string way;  // Dummy word to be discarted
     int kindId = 0;
     is >> way >> id >> kindId >> maxSpeed >> isDeadEnd >> isOneWay
        >> hasLoop   >> numBuildings       >> std::quoted(name);
+    // Suitably scale speeds that are just estimated.
+    if (maxSpeed < 0) {
+        maxSpeed  = std::abs(maxSpeed);
+        maxSpeed += (maxSpeed * speedScale);
+    }
     // Convert kindId from integer to enumeration
     kind = Way::Kind(kindId);
     // We assume that rest of the input stream has the ID of the nodes

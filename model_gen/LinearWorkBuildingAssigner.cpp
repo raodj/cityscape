@@ -409,7 +409,8 @@ std::vector<const Building*> validCandidates;
 // ------------------------------------------------------------
 // Main entry
 // ------------------------------------------------------------
-void LinearWorkBuildingAssigner::assignWorkBuilding(int, char**) {
+void LinearWorkBuildingAssigner::assignWorkBuilding(int, char**,
+                                                    const bool lrModelOnly) {
 
     std::cout << "Generating Schedule...\n";
 
@@ -426,6 +427,10 @@ void LinearWorkBuildingAssigner::assignWorkBuilding(int, char**) {
                         homeBuildings,
                         nonHomeBuildings,
                         homeIds);
+
+    if (lrModelOnly) {
+        return;  // Generate just the LM model only
+    }
 
 #pragma omp parallel
     {

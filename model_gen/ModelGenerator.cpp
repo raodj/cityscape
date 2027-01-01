@@ -261,7 +261,9 @@ ModelGenerator::processArgs(int argc, char *argv[]) {
         {"--pums-p-cols", "Names of columns in PUMS people CSV file to retain",
          &cmdLineArgs.pumsPepColNames, ArgParser::STRING_LIST},
         {"--round-up-thresh", "Threshold to round up PUMA overlap to 100%",
-         &cmdLineArgs.roundUpThreshold, ArgParser::DOUBLE},        
+         &cmdLineArgs.roundUpThreshold, ArgParser::DOUBLE},
+        {"--est-speed-neg", "Set estimated speed as negative values for sensitivity analysis",
+         &cmdLineArgs.setEstSpeedAsNegative, ArgParser::BOOLEAN},
         {"", "", NULL, ArgParser::INVALID}
     };
     // Setup default value for PUMS cols
@@ -579,12 +581,12 @@ ModelGenerator::extractWays() {
     const std::string ElementNd  = "nd",  RefAttr = "ref", TagElement = "tag";
     const std::string Name = "name", Name1 = "name_1";
     // Track number of ways that have speed set.
-    int knowSpeedCount = 0, osmHasSpeedCount = 0;
+    int knowSpeedCount = 0, osmHasSpeedCount = 0, missingSpeedCount = 0;
     // Find our root node
     rapidxml::xml_node<> * osm = osmXML.first_node("osm");
     std::cout << "Extracting ways..." << std::flush;
     // Check each XML node and process <way/> entries in parallel
-#pragma omp parallel
+#pragma omp parallel reduction(+: osmHasSpeedCount, missingSpeedCount)
     {
         // A per-threads temporary list of ways to be eventually
         // added to the shared wayMap hash-map
@@ -614,6 +616,7 @@ ModelGenerator::extractWays() {
             // The following two are used to detect loops (or repeated
             // nodes) in the way.
             bool hasLoop = false;
+            bool hasSpeedInOSM = false;
             std::unordered_set<long> nodeSet;
             std::string wayType, wayName;
             for (rapidxml::xml_node<> *child = node->first_node();
@@ -642,6 +645,7 @@ ModelGenerator::extractWays() {
                         try {
                             wayEntry.maxSpeed =
                                 std::stoi(speed.substr(0, speed.find(' ')));
+                            hasSpeedInOSM = true;
                         } catch (const std::invalid_argument& arg) {
                             std::cerr << "Invalid maxspeed value in OSM: "
                                       << speed << std::endl;
@@ -689,7 +693,7 @@ ModelGenerator::extractWays() {
                 // Setup the kind for this way
                 wayEntry.kind = getWayKind(wayType);
                 // Setup the speed limit if it is not already set.
-                if (wayEntry.maxSpeed == -1) {
+                if (wayEntry.maxSpeed == 0) {
                     wayEntry.maxSpeed = estimateSpeedLimit(wayType);
                 } else {
                     osmHasSpeedCount++;
@@ -697,11 +701,14 @@ ModelGenerator::extractWays() {
                 // Setup loop flag
                 wayEntry.hasLoop = hasLoop;
                 // Finally add the way entry, if it is meaningful
-                if (wayEntry.maxSpeed > 0) {
+                if (std::abs(wayEntry.maxSpeed) > 0) {
                     // Cross reference the way with population rings
                     if (addWayToPopRings(wayEntry)) {
                         // Add entry to the Ways hash map
                         threadWayList.push_back(wayEntry);
+                        if (!hasSpeedInOSM) {
+                            missingSpeedCount++;
+                        }
                     }
                 }
             }
@@ -719,7 +726,7 @@ ModelGenerator::extractWays() {
                     nodeMap[nodeID].refCount++;
                 }
                 // Track ways for which the speed limit is known
-                if (way.maxSpeed != -1) {
+                if (way.maxSpeed != 0) {
                     knowSpeedCount++;   // We know the speed
                 }
             }
@@ -750,8 +757,9 @@ ModelGenerator::extractWays() {
         std::cout << "Number of dead ends: " << deadEnds << std::endl;
     }  // parallel
     std::cout << "Extracted " << wayMap.size() << " ways. "
-              << osmHasSpeedCount << " ways had speed limit set in OSM. "
-              << knowSpeedCount << " ways have speed limit set.\n";
+              << missingSpeedCount << " ways did *not* have speed limit "
+              << "set in OSM. "    << knowSpeedCount
+              << " ways in the model have speed limit set.\n";
 }
 
 int
@@ -764,14 +772,18 @@ ModelGenerator::estimateSpeedLimit(const std::string& wayType) const {
         {"motorway", 65}, {"trunk", 55}, {"primary_link", 45},
         {"trunk_link", 45}, {"secondary_link", 25}, {"tertiary_link", 25},
         {"unclassified", 10}};
+    int speedLimit = 0;
     // Check if the wayType is one assigned
     const auto entry = SpeedLimits.find(wayType);
     if (entry != SpeedLimits.end()) {
-        return entry->second;  // return speed limit
+        speedLimit = entry->second;  // return speed limit
+    }
+    if (cmdLineArgs.setEstSpeedAsNegative) {
+        speedLimit = -speedLimit;
     }
     // This is an entry to be ignored
     // std::cout << "Way type " << wayType << " ignored.\n";
-    return 0;
+    return speedLimit;
 }
 
 Way::Kind

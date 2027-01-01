@@ -79,7 +79,7 @@ public:
                  const std::vector<std::string>& colNames = {},
                  const bool drawScaleBar = true,
                  const std::string& outFileName = "",
-                 const int startLayer = 50, const int lineColor = BLACK,
+                 const int startLayer = 50, int lineColor = BLACK,
                  const bool logScale = true, const double scaleMin = -1,
 		 const double scaleMax = -1, const double scaleTicks = 10,
                  const bool horizScaleBar = true) const;

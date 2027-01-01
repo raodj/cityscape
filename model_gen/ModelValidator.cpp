@@ -108,7 +108,7 @@ ModelValidator::run(int argc, char *argv[]) {
         const std::string affgeoID = srcRng.getInfo("AFFGEOID");
         // Get the population for this ring from the census data.
         const int censusPop = idPop.at(affgeoID);
-        const auto [modelPop, bldCount, synHomeCount]  =
+        const auto [modelPop, bldCount, homeCount, synBldCount]  =
             getModelPopulation(srcRng, model, bldVisits);
         double error  = 0;
         totCensusPop += censusPop;
@@ -127,14 +127,15 @@ ModelValidator::run(int argc, char *argv[]) {
         rng.addInfo(2, "census_pop", std::to_string(censusPop));
         rng.addInfo(2, "model_pop",  std::to_string(modelPop));
         rng.addInfo(2, "bld_count", std::to_string(bldCount));
-        rng.addInfo(2, "synHomeCount", std::to_string(synHomeCount));
+        rng.addInfo(2, "homeCount", std::to_string(homeCount));        
+        rng.addInfo(2, "synBldCount", std::to_string(synBldCount));
 #pragma omp critical
         {
             cityTracts.addRing(rng);
             totalErr += std::abs(error);
             std::cout << affgeoID << ", " << censusPop << ",  " << modelPop
                       << ", " << error << ", " << bldCount << ", "
-                      << synHomeCount << "\n";
+                      << homeCount << ", " << synBldCount << "\n";
         }
     }  // parallel-for
  
@@ -204,11 +205,10 @@ ModelValidator::loadCensusData(const std::string& csvFilePath) const {
     return idPop;
 }
 
-std::tuple<int, int, int>
-ModelValidator::getModelPopulation(const Ring& ring,
-                                   const OSMData& model,
+std::tuple<int, int, int, int>
+ModelValidator::getModelPopulation(const Ring& ring, const OSMData& model,
                                    BldVisitsMap& bldVisits) const {
-    int totPop = 0, bldCount = 0, synBldCount = 0;
+    int totPop = 0, bldCount = 0, synBldCount = 0, homeCount = 0;
     for (const auto& bldEntry : model.buildingMap) {
         const Building& bld = bldEntry.second;  // the building
         // if (ring.contains(bld.topLon, bld.topLat)) {
@@ -216,13 +216,16 @@ ModelValidator::getModelPopulation(const Ring& ring,
         if (ring.contains(bldCenter.first, bldCenter.second)) {
             totPop += bld.population;
             bldCount++;
+            if (bld.isHome) {
+                homeCount++;
+            }
             if (bld.isSynthHome()) {
                 synBldCount++;
             }
             bldVisits.at(bldEntry.first)++;
         }
     }
-    return {totPop, bldCount, synBldCount};
+    return {totPop, bldCount, homeCount, synBldCount};
 }
 
 int

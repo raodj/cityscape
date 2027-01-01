@@ -80,7 +80,8 @@ public:
     ~LinearWorkBuildingAssigner() {}
 
     /** Entry point for work-building assignment */
-    void assignWorkBuilding(int argc, char *argv[]);
+    void assignWorkBuilding(int argc, char *argv[],
+                            const bool lrModelOnly = false);
 
 protected:
     /**

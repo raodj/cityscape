@@ -40,7 +40,7 @@
 #include "Utilities.h"
 
 int
-OSMData::loadModel(const std::string& modelFilePath) {
+OSMData::loadModel(const std::string& modelFilePath, const double speedScale) {
     // Ensure model file is readable.
     std::ifstream model(modelFilePath);
     if (!model.good()) {
@@ -71,7 +71,7 @@ OSMData::loadModel(const std::string& modelFilePath) {
             nodesWaysList.push_back({});  // Add empty list for now
         } else if (line.substr(0, 3) == "way") {
             Way way;
-            way.read(is);
+            way.read(is, speedScale);
             wayMap[way.id] = way;
         } else if (line.substr(0, 3) == "bld") {
             Building bld;

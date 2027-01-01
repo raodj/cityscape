@@ -224,7 +224,7 @@ double
 ShapeFile::logScalePop(const double pop, const double minPop,
                        const double maxPop) const {
     if (pop == 0) {
-        return 1;   // Handle edge case.
+        return 0;   // Handle edge case.
     }
     double popRatio    = (pop - minPop) / (maxPop - minPop);
     const double range = log10(maxPop / minPop);
@@ -249,7 +249,7 @@ ShapeFile::genXFig(XFigHelper& fig, int& xClip, int& yClip,
                    const std::vector<std::string>& colNames,
                    const bool drawScaleBar,
                    const std::string& outFileName, const int startLayer,
-                   const int lineColor, const bool logScale,
+                   int lineColor, const bool logScale,
 		   const double scaleMin, const double scaleMax,
                    const double scaleTicks,
                    const bool horizScaleBar) const {
@@ -265,9 +265,10 @@ ShapeFile::genXFig(XFigHelper& fig, int& xClip, int& yClip,
     for (const Ring& ring : rings) {
         if ((ring.getKind() == Ring::POPULATION_RING) ||
             (ring.getKind() == Ring::BUILDING_RING)   ||
-            (ring.getKind() == Ring::SYNTH_BUILDING_RING)) {
-            minPop = std::min(minPop, ring.population);
-            maxPop = std::max(maxPop, ring.population);
+            (ring.getKind() == Ring::BUILDING_POP_RING)   || 
+	    (ring.getKind() == Ring::SYNTH_BUILDING_RING)) { 
+		minPop = std::min(minPop, ring.population); 
+		maxPop = std::max(maxPop, ring.population);
         }
     }
     std::cout << "ShapeFile::genXFig: minPop = " << minPop
@@ -282,19 +283,22 @@ ShapeFile::genXFig(XFigHelper& fig, int& xClip, int& yClip,
     // Dump the XFig for each ring in the shapefile
     for (const Ring& ring : rings) {
         int fillColor = -1;
-        if (ring.getKind() == Ring::POPULATION_RING) {
+        if ((ring.getKind() == Ring::POPULATION_RING) ||
+            (ring.getKind() == Ring::BUILDING_POP_RING)) {
             // Convert popRatio to color code from 32
             fillColor = 32 + (!logScale ? scalePop(ring.population, minPop, maxPop) + 1 :
 			      logScalePop(ring.population, minPop, maxPop));
             // std::cout << "ShapeFile::genXFig(" << outFileName << "): color = "
-            //          << fillColor << ", pop = "
-            //          << ring.population << std::endl;
+            //           << fillColor << ", pop = "
+            //           << ring.population << std::endl;
         } else if (ring.getKind() == Ring::PUMA_RING) {
             fillColor = YELLOW;
         } else if (ring.getKind() == Ring::BUILDING_RING) {
             fillColor = 32;  // gray for existing buildings
         } else if (ring.getKind() == Ring::SYNTH_BUILDING_RING) {
             fillColor = MAGENTA;
+        } else if (ring.getKind() == Ring::BUILDING_POP_RING) {
+            lineColor = fillColor;
         }
         ring.printXFig(fig, mapSize, xClip, yClip, drawCentroid, fillColor,
                        startLayer, (lineColor == -1 ? fillColor : lineColor));

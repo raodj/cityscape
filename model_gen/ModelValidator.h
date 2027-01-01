@@ -226,7 +226,7 @@ protected:
        \return The total number of people for all the buildings whose
        centroid lies within the ring.
     */
-    std::tuple<int, int, int>
+    std::tuple<int, int, int, int>
     getModelPopulation(const Ring& ring, const OSMData& model,
                        BldVisitsMap& bldVisits) const;
     

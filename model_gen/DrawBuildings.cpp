@@ -200,8 +200,10 @@ DrawBuildings::getBldRing(int bldId, const Building& bld,
     const std::vector<Ring::Info> infoList = {{0, "info",  entInfo }};
     // Create a ring for this building.
     Ring bldRng(topLeft, botRight, info, bldId, bldId, infoList);
-    bldRng.setKind(bld.isSynthHome() ? Ring::SYNTH_BUILDING_RING :
-                   Ring::BUILDING_RING);
+    // bldRng.setKind(bld.isSynthHome() ? Ring::SYNTH_BUILDING_RING :
+    //                Ring::BUILDING_RING);
+    bldRng.setKind(Ring::BUILDING_POP_RING);
+    bldRng.setPopulation(info);
     return bldRng;
 }
 
